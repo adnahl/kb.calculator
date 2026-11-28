@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Controls as Controls
 import qs.Commons
 import qs.Ui
 import "CalcModel.js" as CalcModel
@@ -13,6 +14,7 @@ Item {
 
   property bool opened: false
   property bool helpVisible: false
+  property bool referenceVisible: true
   property bool converterMode: false
   property bool unitConverterMode: false
   property bool dateCalculatorMode: false
@@ -306,17 +308,18 @@ Item {
             Button {
               id: helpButton
               anchors.right: parent.right
-              width: implicitHeight
               height: implicitHeight
-              iconText: "?"
+              text: "Help / Commands"
+              fontSize: root.typeSize
               iconSize: root.typeSize
-              tooltipText: "Help"
-              Accessible.name: "Calculator help"
+              tooltipText: "Functions, operators, and usage"
+              Accessible.name: "Help and command reference"
               selected: root.helpVisible
               focusable: true
               fontFamily: root.fontFamily
               foreground: root.foreground
               onClicked: {
+                root.referenceVisible = true
                 root.helpVisible = !root.helpVisible
                 if (root.dateCalculatorMode)
                   firstDateInput.forceActiveFocus()
@@ -1041,19 +1044,51 @@ Item {
             color: Color.menu.selectedBackground
             border.width: 1
             border.color: Color.menu.border
-            height: Math.min(helpContent.implicitHeight + root.margin * 2, Style.space(280), panel.height * 0.4)
+            height: Math.min(helpContent.implicitHeight + helpTabs.height + root.margin * 3, Style.space(360), panel.height * 0.5)
             onVisibleChanged: if (visible)
               helpScroll.contentY = 0
 
+            Row {
+              id: helpTabs
+              anchors.top: parent.top
+              anchors.left: parent.left
+              anchors.margins: root.margin
+              spacing: Style.spacing.sm
+
+              Repeater {
+                model: ["Command reference", "Usage"]
+                Button {
+                  required property int index
+                  required property string modelData
+                  text: modelData
+                  fontFamily: root.fontFamily
+                  fontSize: root.typeSize
+                  foreground: root.foreground
+                  selected: root.referenceVisible === (index === 0)
+                  focusable: true
+                  onClicked: {
+                    root.referenceVisible = index === 0
+                    helpScroll.contentY = 0
+                  }
+                }
+              }
+            }
+
             Flickable {
               id: helpScroll
-              anchors.fill: parent
+              anchors.top: helpTabs.bottom
+              anchors.bottom: parent.bottom
+              anchors.left: parent.left
+              anchors.right: parent.right
               anchors.margins: root.margin
               contentWidth: width
               contentHeight: helpContent.implicitHeight
               clip: true
               boundsBehavior: Flickable.StopAtBounds
               flickableDirection: Flickable.VerticalFlick
+              Controls.ScrollBar.vertical: Controls.ScrollBar {
+                policy: Controls.ScrollBar.AsNeeded
+              }
 
               Column {
                 id: helpContent
@@ -1061,7 +1096,42 @@ Item {
                 spacing: Style.spacing.lg
 
                 Repeater {
-                  model: [
+                  model: root.referenceVisible ? [
+                    {
+                      title: "Functions",
+                      body: "<p>Type expressions directly into the input field in <b>Calculator</b> mode.</p>"
+                        + "<p><b>sqrt(x)</b> – square root: sqrt(16) = 4; or √16.<br><b>abs(x)</b> – absolute value: abs(-7) = 7.</p>"
+                        + "<p><b>log(x)</b> – base-10 logarithm: log(1000) = 3.<br><b>ln(x)</b> – natural logarithm: ln(e) = 1.</p>"
+                    },
+                    {
+                      title: "Rounding",
+                      body: "<p><b>round(x)</b>: round(2.5) = 3.<br><b>round(x; n)</b>: round(3.14159; 2) = 3.14. n: 0–15 decimal places.</p>"
+                        + "<p><b>floor(x)</b> – round down: floor(2.9) = 2.<br><b>ceil(x)</b> – round up: ceil(2.1) = 3.</p>"
+                    },
+                    {
+                      title: "Angles",
+                      body: "<p><b>sin(x), cos(x), tan(x), sec(x), csc(x), cot(x)</b></p>"
+                        + "<p><b>Deg</b> (default): sin(30) = 0.5, cos(60) = 0.5, tan(45) = 1, sec(60) = 2, csc(30) = 2, cot(45) = 1.<br><b>Rad</b>: sin(pi/2) = 1.</p>"
+                        + "<p>Undefined values such as tan(90) in Deg produce no result.</p>"
+                    },
+                    {
+                      title: "Operators",
+                      body: "<p><b>+  -  −  *  ×  x  /  ÷</b>: arithmetic, e.g. 2+3*4 = 14.<br><b>^ or **</b>: powers, 2^3 = 8.<br><b>( )</b>: parentheses, (2+3)*4 = 20.</p>"
+                        + "<p>Unary + / -; powers take precedence over signs: -2^2 = -4. Powers are right-associative: 2^3^2 = 512.</p>"
+                        + "<p>Implicit multiplication: 2(3+4) = 14, 2pi, 2√9 = 6.</p>"
+                    },
+                    {
+                      title: "Percentage / Modulo",
+                      body: "<p><b>% at the end</b>: 50% = 0.5; 200*15% = 30.<br>80+10% = 88; 80-25% = 60.</p>"
+                        + "<p><b>% between numbers</b>: remainder after division, 17 % 5 = 2.</p>"
+                    },
+                    {
+                      title: "Constants / Input",
+                      body: "<p><b>pi or π</b> ≈ 3.14159; <b>e or ℯ</b> ≈ 2.71828.</p>"
+                        + "<p>Decimal point or comma: 0.5 or 0,5. Thousands separator: 1\'000.<br>Use <b>;</b> to separate multiple arguments: round(3,14159; 2).</p>"
+                        + "<p>Invalid expressions or non-real/non-finite results (e.g. sqrt(-1), ln(0), 1/0) produce no result. This is the complete function list; asin and exp, for example, are not supported.</p>"
+                    }
+                  ] : [
                     {
                       title: "Keyboard shortcuts",
                       body: "<p><b>Enter</b><br>Copy the result and close.</p>" + "<p><b>Ctrl+Enter / Shift+Enter</b><br>Copy the expression and result without closing.</p>" + "<p><b>Esc</b><br>Close help or the unit picker first, then clear the input or close the calculator.</p>"
@@ -1077,19 +1147,8 @@ Item {
                     {
                       title: "Date calculator",
                       body: "<p>Enter dates in <b>YYYY-MM-DD</b> format. <b>Days between</b> calculates elapsed days, without counting the start date. <b>Add / subtract days</b> accepts a positive or negative whole number.</p>" + "<p><b>Enter</b> copies the result and closes. <b>Ctrl+Enter / Shift+Enter</b> copies the calculation details without closing.</p>"
-                    },
-                    {
-                      title: "Arithmetic",
-                      body: "<p><b>Basic operators</b><br>Add <i>+</i>, subtract <i>- or −</i>, multiply <i>*, × or x</i>, divide <i>/ or ÷</i>.</p>" + "<p><b>Powers and grouping</b><br>Use <i>^ or **</i>, parentheses, and unary <i>+ / -</i> signs.</p>" + "<p><b>Implicit multiplication</b><br><i>2(3+4), 2pi, 2√9</i></p>" + "<p><b>Percentages</b><br><i>50%, 200*15%, 80+10%, 80-25%</i></p>" + "<p><b>Remainder (modulo)</b><br><i>17 % 5</i></p>"
-                    },
-                    {
-                      title: "Functions and notation",
-                      body: "<p><b>Square root / Absolute value</b><br><i>sqrt(16) or √16 / abs(-7)</i></p>" + "<p><b>Logarithms</b><br><i>log(1000)</i> is base 10, <i>ln(e)</i> is natural.</p>" + "<p><b>Rounding</b><br><i>round(2.5), round(3.14159; 2)</i></p>" + "<p><b>Round down / Round up</b><br><i>floor(2.9) / ceil(2.1)</i></p>" + "<p><b>Constants</b><br><i>pi, π, e</i></p>" + "<p><b>Decimals / Thousands</b><br><i>0.5 or 0,5 / 1'000</i></p>"
-                    },
-                    {
-                      title: "Angles and trigonometry",
-                      body: "<p><b>Functions</b><br><i>sin, cos, tan, sec, csc, cot</i>, for example <i>sin(30), cot(45)</i>.</p>" + "<p>Switch <b>Deg</b> / <b>Rad</b> above the expression field. Degrees are the default. Values at a pole, such as <i>tan(90)</i> in degrees, have no result.</p>"
                     }
+
                   ]
 
                   Row {
